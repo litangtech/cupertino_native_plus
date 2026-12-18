@@ -308,6 +308,7 @@ class _CNTabBarState extends State<CNTabBar> {
   bool? _lastSplitRightAsButton;
   Map<String, dynamic>? _lastLabelStyle;
   Map<String, dynamic>? _lastActiveLabelStyle;
+  double? _lastCenterActionVerticalOffset;
 
   /// Cached future that resolves to creation params. Reused across rebuilds to
   /// avoid jank. When resolved, we build the platform view in build() so
@@ -711,6 +712,23 @@ class _CNTabBarState extends State<CNTabBar> {
     _lastActiveLabelStyle = encodeTextStyle(widget.activeLabelStyle, context);
     ch.invokeMethod(
         'setSelectedIndex', {'index': widget.currentIndex}).catchError((_) {});
+    // The view was built from creation params computed earlier; the offset may
+    // have changed since (e.g. the bottom safe area arrived after launch).
+    _lastCenterActionVerticalOffset = null;
+    _syncCenterActionVerticalOffset(ch);
+  }
+
+  /// Creation params are only read once and the platform view's key does not
+  /// include the offset, so later changes must be pushed explicitly.
+  Future<void> _syncCenterActionVerticalOffset(MethodChannel ch) async {
+    final offset = widget.centerAction?.verticalOffset;
+    if (offset == null || offset == _lastCenterActionVerticalOffset) return;
+    _lastCenterActionVerticalOffset = offset;
+    try {
+      await ch.invokeMethod('setCenterActionVerticalOffset', {'offset': offset});
+    } catch (_) {
+      // Ignore MissingPluginException during hot reload or view recreation
+    }
   }
 
   Future<dynamic> _onMethodCall(MethodCall call) async {
@@ -960,6 +978,7 @@ class _CNTabBarState extends State<CNTabBar> {
         await ch.invokeMethod('setActiveLabelStyle', activeLabelStyleEncoded);
         _lastActiveLabelStyle = activeLabelStyleEncoded;
       }
+      await _syncCenterActionVerticalOffset(ch);
     } catch (e) {
       // Ignore MissingPluginException during hot reload or view recreation
     }

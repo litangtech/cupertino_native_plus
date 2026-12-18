@@ -1639,6 +1639,20 @@ class CupertinoTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelega
         self.activeLabelStyleDict = call.arguments as? [String: Any]
         self.applyLabelStyles()
         result(nil)
+      case "setCenterActionVerticalOffset":
+        // The offset usually depends on the bottom safe area, which can still be
+        // zero when the view is created (cold or prewarmed launch). Without this
+        // the action keeps the creation-time offset and sits off the platter.
+        if let args = call.arguments as? [String: Any],
+           let value = (args["offset"] as? NSNumber).map({ CGFloat(truncating: $0) }) {
+          if let bar = self.tabBar as? CupertinoCenterActionTabBar,
+             let constraint = bar.centerActionCenterYConstraint {
+            // On iPad the next layout pass re-aligns to the platter instead.
+            constraint.constant = value
+            bar.setNeedsLayout()
+          }
+          result(nil)
+        } else { result(FlutterError(code: "bad_args", message: "Missing offset", details: nil)) }
       default:
         result(FlutterMethodNotImplemented)
       }
